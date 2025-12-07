@@ -1,45 +1,83 @@
 # CalibreTool
 
-This Python script automates the configuration of Calibre to prevent overwriting metadata and saving annotations directly into e-book files.
+This Python tool automates the configuration of Calibre to prevent overwriting metadata and saving annotations directly into e-book files. It is designed for use on Linux and macOS systems.
 
-## How it works
-
-The script sets two important options in Calibre's configuration files:
-
-1. **Metadata Protection (`gui.json`):**
-   - In the file `gui.json`, the value `dont_write_to_metadata` is set to `true`.
-   - This ensures that changes to metadata (such as title, author, etc.) in Calibre are **no longer written into the e-book files themselves**, but are only stored in Calibre's database.
-
-2. **Annotation Protection (`viewer-webengine.json`):**
-   - In the file `viewer-webengine.json`, under `session_data -> standalone_misc_settings`, the value `save_annotations_ebook` is set to `false`.
-   - This ensures that annotations created in the Calibre Viewer are **no longer saved into the e-book files**.
+## Features
+- Prevents Calibre from writing metadata changes into e-book files (GUI configuration)
+- Prevents Calibre Viewer from saving annotations into e-book files (Viewer configuration)
+- Creates backup files before modifying configuration
+- Supports selective configuration via command-line arguments
+- Uses a Python virtual environment if available
 
 ## Usage
 
-The script automatically detects the Calibre configuration directory (supports Linux and macOS) and applies the changes. Existing settings are overwritten or added as needed.
+### With the shell script
+Make sure the shell script `calibretool` is executable:
 
-### Running the script
-
-```bash
-python3 main.py
+```sh
+chmod +x calibretool
 ```
 
-After execution, confirmation messages will appear indicating that the settings have been applied.
+Run the tool with one of the following commands:
 
-## Notes
-- The changes only affect the local Calibre installation of the current user.
-- After running the script, metadata and annotation changes will **no longer be written into the e-book files**.
-- Metadata within Calibre itself remains up to date and is displayed as usual.
+```sh
+./calibretool config:disable-metadata-write
+```
+*Sets both GUI and Viewer configuration.*
 
-## Advantages
-- Protects original files from unwanted changes.
-- Ideal for users who want to archive e-books or synchronize them with other programs.
+```sh
+./calibretool config:disable-metadata-write --gui-only
+```
+*Sets only the GUI configuration (metadata protection).*
+
+```sh
+./calibretool config:disable-metadata-write --viewer-only
+```
+*Sets only the Viewer configuration (annotation protection).*
+
+If called without arguments, a help message is displayed.
+
+### Directly with Python
+
+Activate the virtual environment (recommended):
+
+```sh
+source venv/bin/activate
+```
+
+Run the script:
+
+```sh
+python main.py config:disable-metadata-write
+python main.py config:disable-metadata-write --gui-only
+python main.py config:disable-metadata-write --viewer-only
+```
+
+## How it works
+- The tool locates the Calibre configuration directory (`~/.config/calibre` on Linux, `~/Library/Preferences/calibre` on macOS).
+- It updates `gui.json` to set `dont_write_to_metadata: true` (prevents metadata changes in e-books).
+- It updates `viewer-webengine.json` to set `save_annotations_ebook: false` (prevents annotation changes in e-books).
+- Before any change, a backup of the original configuration file is created with the `.bak` extension.
+- The code is structured using object-oriented principles for maintainability and extensibility.
 
 ## Compatibility
-- Tested on Linux and macOS with Calibre.
-- For Windows, the configuration directory may need to be adjusted.
+- Linux and macOS (Windows support would require path adjustments)
+- Python 3.7+
+
+## Notes
+- Only the current user's Calibre configuration is affected.
+- Backups are created automatically before any change.
+- If configuration files are missing or corrupted, warnings are shown and new files are created as needed.
+
+## Example output
+```
+Backup created: /home/falk/.config/calibre/gui.json.bak
+Set dont_write_to_metadata = True in /home/falk/.config/calibre/gui.json.
+Backup created: /home/falk/.config/calibre/viewer-webengine.json.bak
+Set save_annotations_ebook = False in /home/falk/.config/calibre/viewer-webengine.json.
+```
 
 ---
 
-**Note:**
-This script modifies Calibre configuration files. It is recommended to back up these files if you have custom settings you wish to preserve.
+**Warning:**
+This tool modifies Calibre configuration files. Make sure to keep backups if you have custom settings you wish to preserve.
