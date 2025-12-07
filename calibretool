@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# calibretool - Wrapper for main.py using venv if available
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+VENV_PY="$SCRIPT_DIR/venv/bin/python"
+
+if [ -x "$VENV_PY" ]; then
+  PYTHON="$VENV_PY"
+else
+  if ! command -v python3 >/dev/null 2>&1; then
+    echo "Error: python3 is not installed or not in PATH." >&2
+    exit 1
+  fi
+  PYTHON="python3"
+fi
+
+exec "$PYTHON" "$SCRIPT_DIR/main.py" "$@"
