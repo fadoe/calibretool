@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+import shutil
 
 def calibre_config_path():
     home = os.path.expanduser("~")
@@ -32,17 +33,23 @@ def save_json(path, data):
         json.dump(data, f, indent=4, ensure_ascii=False)
         f.write("\n")
 
-def apply_settings():
-    cfg_dir = calibre_config_path()
-    # Block writing metadata in Calibre GUI
+def backup_file(path):
+    if os.path.isfile(path):
+        backup_path = path + ".bak"
+        shutil.copy2(path, backup_path)
+        print(f"Backup created: {backup_path}")
+
+def apply_gui_config(cfg_dir):
     gui_cfg = os.path.join(cfg_dir, "gui.json")
+    backup_file(gui_cfg)
     gui = load_json(gui_cfg)
     gui["dont_write_to_metadata"] = True
     save_json(gui_cfg, gui)
     print(f"Set dont_write_to_metadata = True in {gui_cfg}.")
 
-    # Block saving annotations in Calibre Viewer
+def apply_viewer_config(cfg_dir):
     viewer_cfg = os.path.join(cfg_dir, "viewer-webengine.json")
+    backup_file(viewer_cfg)
     viewer = load_json(viewer_cfg)
     viewer["old_prefs_migrated"] = True
     viewer.setdefault("session_data", {})
@@ -51,5 +58,35 @@ def apply_settings():
     save_json(viewer_cfg, viewer)
     print(f"Set save_annotations_ebook = False in {viewer_cfg}.")
 
+def print_help():
+    print("""
+CalibreTool - Calibre configuration utility
+
+Usage:
+  python3 main.py config:disable-metadata-write
+      Apply configuration to prevent writing metadata and annotations into e-book files.
+
+  python3 main.py config:disable-metadata-write --gui-only
+      Apply configuration only for the Calibre GUI (metadata protection).
+
+  python3 main.py config:disable-metadata-write --viewer-only
+      Apply configuration only for the Calibre Viewer (annotation protection).
+
+  python3 main.py
+      Show this help message.
+""")
+
 if __name__ == "__main__":
-    apply_settings()
+    if len(sys.argv) >= 2 and sys.argv[1] == "config:disable-metadata-write":
+        cfg_dir = calibre_config_path()
+        if len(sys.argv) == 2:
+            apply_gui_config(cfg_dir)
+            apply_viewer_config(cfg_dir)
+        elif len(sys.argv) == 3 and sys.argv[2] == "--gui-only":
+            apply_gui_config(cfg_dir)
+        elif len(sys.argv) == 3 and sys.argv[2] == "--viewer-only":
+            apply_viewer_config(cfg_dir)
+        else:
+            print_help()
+    else:
+        print_help()
