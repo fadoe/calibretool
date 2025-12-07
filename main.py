@@ -3,60 +3,63 @@ import json
 import os
 import sys
 import shutil
+from typing import Optional
 
-def calibre_config_path():
+class CalibreConfigFile:
+    def __init__(self, path: str):
+        self.path = path
+        self.data = self.load()
+
+    def backup(self):
+        if os.path.isfile(self.path):
+            backup_path = self.path + ".bak"
+            shutil.copy2(self.path, backup_path)
+            print(f"Backup created: {backup_path}")
+
+    def load(self):
+        if not os.path.isfile(self.path):
+            return {}
+        try:
+            with open(self.path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except json.JSONDecodeError as e:
+            print(f"Warning: Could not decode JSON in {self.path}: {e}", file=sys.stderr)
+            return {}
+        except OSError as e:
+            print(f"Warning: Could not read file {self.path}: {e}", file=sys.stderr)
+            return {}
+
+    def save(self):
+        with open(self.path, "w", encoding="utf-8") as f:
+            json.dump(self.data, f, indent=4, ensure_ascii=False)
+            f.write("\n")
+
+class GuiConfig(CalibreConfigFile):
+    def apply(self):
+        self.backup()
+        self.data["dont_write_to_metadata"] = True
+        self.save()
+        print(f"Set dont_write_to_metadata = True in {self.path}.")
+
+class ViewerConfig(CalibreConfigFile):
+    def apply(self):
+        self.backup()
+        self.data["old_prefs_migrated"] = True
+        self.data.setdefault("session_data", {})
+        self.data["session_data"].setdefault("standalone_misc_settings", {})
+        self.data["session_data"]["standalone_misc_settings"]["save_annotations_ebook"] = False
+        self.save()
+        print(f"Set save_annotations_ebook = False in {self.path}.")
+
+def get_calibre_config_dir() -> Optional[str]:
     home = os.path.expanduser("~")
-    # Linux
     linux_path = os.path.join(home, ".config", "calibre")
-    # macOS
     mac_path = os.path.join(home, "Library", "Preferences", "calibre")
-
     if os.path.isdir(linux_path):
         return linux_path
     if os.path.isdir(mac_path):
         return mac_path
-
-    print("Calibre configuration directory not found.", file=sys.stderr)
-    sys.exit(1)
-
-def load_json(path):
-    if not os.path.isfile(path):
-        return {}
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return {}
-
-def save_json(path, data):
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=4, ensure_ascii=False)
-        f.write("\n")
-
-def backup_file(path):
-    if os.path.isfile(path):
-        backup_path = path + ".bak"
-        shutil.copy2(path, backup_path)
-        print(f"Backup created: {backup_path}")
-
-def apply_gui_config(cfg_dir):
-    gui_cfg = os.path.join(cfg_dir, "gui.json")
-    backup_file(gui_cfg)
-    gui = load_json(gui_cfg)
-    gui["dont_write_to_metadata"] = True
-    save_json(gui_cfg, gui)
-    print(f"Set dont_write_to_metadata = True in {gui_cfg}.")
-
-def apply_viewer_config(cfg_dir):
-    viewer_cfg = os.path.join(cfg_dir, "viewer-webengine.json")
-    backup_file(viewer_cfg)
-    viewer = load_json(viewer_cfg)
-    viewer["old_prefs_migrated"] = True
-    viewer.setdefault("session_data", {})
-    viewer["session_data"].setdefault("standalone_misc_settings", {})
-    viewer["session_data"]["standalone_misc_settings"]["save_annotations_ebook"] = False
-    save_json(viewer_cfg, viewer)
-    print(f"Set save_annotations_ebook = False in {viewer_cfg}.")
+    return None
 
 def print_help():
     print("""
@@ -76,17 +79,25 @@ Usage:
       Show this help message.
 """)
 
-if __name__ == "__main__":
+def main():
     if len(sys.argv) >= 2 and sys.argv[1] == "config:disable-metadata-write":
-        cfg_dir = calibre_config_path()
+        config_dir = get_calibre_config_dir()
+        if not config_dir:
+            print("Calibre configuration directory not found.", file=sys.stderr)
+            sys.exit(1)
+        gui_cfg = GuiConfig(os.path.join(config_dir, "gui.json"))
+        viewer_cfg = ViewerConfig(os.path.join(config_dir, "viewer-webengine.json"))
         if len(sys.argv) == 2:
-            apply_gui_config(cfg_dir)
-            apply_viewer_config(cfg_dir)
+            gui_cfg.apply()
+            viewer_cfg.apply()
         elif len(sys.argv) == 3 and sys.argv[2] == "--gui-only":
-            apply_gui_config(cfg_dir)
+            gui_cfg.apply()
         elif len(sys.argv) == 3 and sys.argv[2] == "--viewer-only":
-            apply_viewer_config(cfg_dir)
+            viewer_cfg.apply()
         else:
             print_help()
     else:
         print_help()
+
+if __name__ == "__main__":
+    main()
